@@ -10,6 +10,8 @@
 import sys
 import math
 import copy
+import pandas as pd
+import numpy as np
 from umychart_complier_jssymboldata import JSSymbolData, g_JSComplierResource
 from umychart_complier_help import JSComplierHelper ,Variant
 
@@ -2277,6 +2279,30 @@ class JSAlgorithm() :
     # 表示从前10日内到前5日内存在着阳线
     # 若A为0,表示从第一天开始,B为0,表示到最后日止
     def EXISTR(self,data,n,n2) :
+        if isinstance(data, pd.Series):
+            dataLen=len(data)
+            
+            if n<=0 :
+                n=dataLen
+            if n2<=0: 
+                n2=1
+            if n2>n :
+                return pd.Series([np.nan]*dataLen, index=data.index)
+
+            valid_data = (data.notna() & (data != 0)).astype(int)
+            
+            window_size = n - n2 + 1
+            
+            shifted_data = valid_data.shift(n2)
+            
+            rolling_sum = shifted_data.rolling(window=window_size, min_periods=1).sum()
+            
+            result = (rolling_sum > 0).astype(float)
+            
+            result.iloc[:n] = np.nan
+            
+            return result
+        
         if not JSAlgorithm.IsArray(data) :
             return []
 
@@ -2749,7 +2775,7 @@ class JSAlgorithm() :
 
             result.Data[i]=item
 
-            seed*=(1-(exchangeData[i]/100)*dRate)	# 换手率累乘
+            seed*=(1-(exchangeData[i]/100)*dRate)    # 换手率累乘
 
         result.Max=max
         result.Min=min
@@ -3066,7 +3092,7 @@ class JSAlgorithm() :
             
             #前n日成交量和
             partVol = 0
-            for j in range(startDay) :	
+            for j in range(startDay) :    
                 kItem=kData.GetItem(j + start)
                 partVol += kItem.Vol
             
